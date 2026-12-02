@@ -38,6 +38,8 @@ nav button.on{color:var(--red);font-weight:700}
 .auth img{width:96px;height:96px;object-fit:contain}
 .link{background:none;border:0;color:var(--red);text-decoration:underline;margin-top:10px}
 label{display:block;text-align:start;font-size:.9rem}
+table{width:100%;border-collapse:collapse;font-size:.85rem}td,th{padding:6px;text-align:center;border-bottom:1px solid var(--line)}
+nav button{font-size:.7rem}
 </style>
 </head>
 <body>
@@ -119,7 +121,7 @@ async function react(nid,type,cur){
 
 /* ---------- الواجهة ---------- */
 function main(){
-  const tabs=[['home','🏠','الرئيسية'],['news','📰','الأخبار'],['me','👤','حسابي']];
+  const tabs=[['home','🏠','الرئيسية'],['news','📰','الأخبار'],['matches','⚽','المباريات'],['store','🛍️','المتجر'],['me','👤','حسابي']];
   if(staff())tabs.push(['admin','⚙️','الإدارة']);
   $('#app').innerHTML=`<header>${LOGO}<span>Bône Community</span></header><main id="v"></main>
   <nav>${tabs.map(t=>`<button id="t-${t[0]}" onclick="go('${t[0]}')"><b>${t[1]}</b>${t[2]}</button>`).join('')}</nav>`;
@@ -128,15 +130,16 @@ function main(){
 async function go(tab){
   S.tab=tab;document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.id==='t-'+tab));
   const v=$('#v');v.innerHTML='<p class="meta" style="text-align:center">جارٍ التحميل…</p>';
-  v.innerHTML=await ({home,news:newsView,me,admin}[tab])();
+  v.innerHTML=await ({home,news:newsView,matches:matchesView,store:storeView,sell:sellView,mine:mineView,me,admin}[tab])();
 }
 async function home(){
   const {data:an=[]}=await sb.from('announcements').select('*').order('pinned',{ascending:false}).order('published_at',{ascending:false}).limit(3);
   const nw=await loadNews(5);
+  const {data:nm}=await sb.from('matches').select('*').eq('status','upcoming').gte('match_date',new Date().toISOString()).order('match_date').limit(1);
   return `<h2>الإعلانات</h2>${an.length?an.map(a=>`<div class="card in ${a.pinned?'pin':''}">${a.pinned?'<span class="tag">مثبّت</span>':''}<b>${esc(a.title)}</b>
    ${a.image_url?`<img class="cover" src="${esc(a.image_url)}" alt="">`:''}<div style="white-space:pre-wrap">${esc(a.body)}</div></div>`).join(''):'<div class="empty">لا توجد إعلانات حالياً</div>'}
   <h2>آخر الأخبار</h2>${nw.length?nw.map(newsCard).join(''):'<div class="empty">لا توجد أخبار حالياً</div>'}
-  <h2>المباريات القادمة</h2><div class="empty">لا توجد مباريات حالياً</div>`;
+  <h2>المباراة القادمة</h2>${nm?.length?matchCard(nm[0])+`<div class="meta" style="text-align:center">${cd(nm[0].match_date)}</div>`:'<div class="empty">لا توجد مباريات حالياً</div>'}`;
 }
 async function newsView(){
   const nw=await loadNews(50);
@@ -158,9 +161,9 @@ async function saveProfile(){
 }
 
 /* ---------- لوحة الإدارة ---------- */
-async function up(file){
+async function up(file,pre=''){
   if(!file)return null;
-  const path=Date.now()+'-'+file.name.replace(/[^\w.]/g,'_');
+  const path=pre+Date.now()+'-'+file.name.replace(/[^\w.]/g,'_');
   const {error}=await sb.storage.from('images').upload(path,file);
   if(error)throw error;
   return sb.storage.from('images').getPublicUrl(path).data.publicUrl;
@@ -170,7 +173,7 @@ async function admin(){
   const {data:nw=[]}=await sb.from('news').select('id,title,published_at').order('published_at',{ascending:false}).limit(30);
   const {data:an=[]}=await sb.from('announcements').select('id,title').order('published_at',{ascending:false}).limit(30);
   const row=(t,id,tbl)=>`<div class="card in" style="display:flex;justify-content:space-between;gap:8px;align-items:center"><span>${esc(t)}</span><button class="btn sm" onclick="del('${tbl}','${id}')">حذف</button></div>`;
-  return `<h2>نشر خبر</h2><div class="card in">
+  return await adminExtra()+`<h2>نشر خبر</h2><div class="card in">
   <input id="nt" placeholder="عنوان الخبر"><input id="nc" placeholder="التصنيف (مثال: الفريق الأول)">
   <textarea id="nb" rows="5" placeholder="نص الخبر"></textarea><label>صورة الخبر<input id="ni" type="file" accept="image/*"></label>
   <button class="btn" onclick="pubNews()">نشر الخبر</button></div>
@@ -196,22 +199,79 @@ async function pubAnn(){
 async function del(tbl,id){
   if(!confirm('هل تريد الحذف نهائيًا؟'))return;
   const {error}=await sb.from(tbl).delete().eq('id',id);
-  if(error)return toast('تعذّر الحذف');toast('تم الحذف');go('admin');
+  if(error)return toast('تعذّر الحذف');toast('تم الحذف');go(S.tab);
 }
 
-/* ---------- البدء ---------- */
-async function boot(){
-  const {data:{session}}=await sb.auth.getSession();
-  if(session){
-    S.user=session.user;
-    const {data}=await sb.from('profiles').select('*').eq('id',S.user.id).single();
-    S.p=data;
-    if(S.p?.banned){await sb.auth.signOut();S.user=null;S.p=null;toast('هذا الحساب محظور');return authView()}
-    return main();
-  }
-  S.guest?main():authView();
+/* ---------- المباريات ---------- */
+const D=d=>new Date(d).toLocaleString('ar-DZ',{dateStyle:'medium',timeStyle:'short'});
+const dz=n=>Number(n).toLocaleString('ar-DZ')+' دج';
+function cd(d){const m=Math.floor((new Date(d)-Date.now())/60000);if(m<=0)return 'حان موعد المباراة';return 'تبدأ بعد '+Math.floor(m/1440)+' يوم و'+Math.floor(m%1440/60)+' ساعة'}
+function matchCard(m){
+  return `<div class="card in"><b>اتحاد عنابة ${m.status==='finished'?m.our_score+' - '+m.opp_score:'ضد'} ${esc(m.opponent)}</b>
+  <div class="meta">${D(m.match_date)}${m.venue?' • '+esc(m.venue):''}${m.competition?' • '+esc(m.competition):''}${m.round?' • '+esc(m.round):''}</div>${m.details?`<div>${esc(m.details)}</div>`:''}</div>`;
 }
-boot();
-</script>
-</body>
-</html>
+async function matchesView(){
+  const {data:ms=[]}=await sb.from('matches').select('*').order('match_date');
+  const {data:st=[]}=await sb.from('standings').select('*').order('points',{ascending:false}).order('goal_diff',{ascending:false});
+  const up=ms.filter(m=>m.status==='upcoming'),fin=ms.filter(m=>m.status==='finished').reverse();
+  return `<h2>المباريات القادمة</h2>${up.length?up.map(matchCard).join(''):'<div class="empty">لا توجد مباريات قادمة حالياً</div>'}
+  <h2>المباريات السابقة</h2>${fin.length?fin.map(matchCard).join(''):'<div class="empty">لا توجد نتائج حالياً</div>'}
+  <h2>ترتيب البطولة</h2>${st.length?`<div class="card" style="overflow-x:auto"><table><tr><th>#</th><th>الفريق</th><th>لعب</th><th>ف</th><th>ت</th><th>خ</th><th>فارق</th><th>نقاط</th></tr>
+  ${st.map((t,i)=>`<tr><td>${i+1}</td><td>${esc(t.team_name)}</td><td>${t.played}</td><td>${t.wins}</td><td>${t.draws}</td><td>${t.losses}</td><td>${t.goal_diff}</td><td><b>${t.points}</b></td></tr>`).join('')}</table></div>`:'<div class="empty">لا توجد بيانات ترتيب حالياً</div>'}`;
+}
+
+/* ---------- المتجر ---------- */
+function prodCard(p){
+  let n=(p.contact||'').replace(/\D/g,'');if(n.startsWith('0'))n='213'+n.slice(1);
+  const im=p.images||[];
+  return `<div class="card">${im[0]?`<img class="cover" src="${esc(im[0])}" alt="">`:''}
+  ${im.length>1?`<div style="display:flex;gap:4px;padding:4px">${im.slice(1).map(u=>`<img src="${esc(u)}" alt="" style="width:23%;height:60px;object-fit:cover;border-radius:6px">`).join('')}</div>`:''}
+  <div class="in"><h3 style="margin:0">${esc(p.name)}</h3><div style="color:var(--red);font-weight:700">${dz(p.price_dzd)}</div>
+  <div style="white-space:pre-wrap">${esc(p.description)}</div>
+  <div class="meta">${p.sizes?'المقاسات: '+esc(p.sizes)+' • ':''}المتوفر: ${p.quantity}</div>
+  ${p.status==='approved'?`<a class="btn" style="display:block;text-align:center;text-decoration:none;margin-top:8px" href="https://wa.me/${n}" target="_blank" rel="noopener">تواصل مع البائع (واتساب)</a>
+  <button class="link" onclick="report('product','${p.id}')">إبلاغ عن المنتج</button>`:''}</div></div>`;
+}
+async function storeView(){
+  const {data:ps=[]}=await sb.from('products').select('*').eq('status','approved').order('created_at',{ascending:false});
+  return `<h2>المتجر</h2><p class="meta">التطبيق وسيط للإعلان فقط، والاتفاق والدفع بين البائع والمشتري، ولا يتحمل التطبيق مسؤولية الصفقات.</p>
+  <button class="btn" onclick="go('sell')">+ أضف منتجك</button>${S.user?'<button class="btn alt" onclick="go(\'mine\')">منتجاتي</button>':''}
+  <div style="margin-top:12px">${ps.length?ps.map(prodCard).join(''):'<div class="empty">لا توجد منتجات حالياً</div>'}</div>`;
+}
+async function sellView(){
+  if(!S.user)return `<div class="empty">سجّل الدخول لإضافة منتج.</div><button class="btn" style="margin-top:12px" onclick="S.guest=false;authView()">تسجيل الدخول</button>`;
+  return `<h2>أضف منتجك</h2><div class="card in"><input id="pn" placeholder="اسم المنتج"><textarea id="pd" rows="4" placeholder="المواصفات"></textarea>
+  <input id="pp" type="number" placeholder="السعر بالدينار الجزائري"><input id="ps" placeholder="المقاسات (اختياري) مثال: S, M, L">
+  <input id="pq" type="number" placeholder="الكمية المتوفرة"><input id="pc" type="tel" placeholder="رقم الهاتف / واتساب" dir="ltr">
+  <label>الصور (حتى 4)<input id="pi" type="file" accept="image/*" multiple></label>
+  <button class="btn" onclick="sendProduct()">إرسال للمراجعة</button><p class="meta">لن يظهر منتجك قبل موافقة المدير.</p></div>`;
+}
+async function sendProduct(){
+  const name=$('#pn').value.trim(),price=parseInt($('#pp').value),contact=$('#pc').value.trim(),files=[...$('#pi').files].slice(0,4);
+  if(!name||!(price>0)||!contact)return toast('اكتب الاسم والسعر ورقم التواصل');
+  if(!files.length)return toast('أضف صورة واحدة على الأقل');
+  try{const images=[];for(const f of files)images.push(await up(f,'products/'));
+    const {error}=await sb.from('products').insert({seller_id:S.user.id,name,description:$('#pd').value.trim(),price_dzd:price,sizes:$('#ps').value.trim()||null,quantity:parseInt($('#pq').value)||1,contact,images});
+    if(error)throw error;toast('أُرسل للمراجعة');go('mine');
+  }catch(e){toast('تعذّر الإرسال: '+(e.message||''))}
+}
+async function mineView(){
+  if(!S.user)return await sellView();
+  const {data:ps=[]}=await sb.from('products').select('*').eq('seller_id',S.user.id).order('created_at',{ascending:false});
+  const L={pending:'قيد المراجعة',approved:'مقبول',rejected:'مرفوض'};
+  return `<h2>منتجاتي</h2>${ps.length?ps.map(p=>`<div class="card in"><span class="tag">${L[p.status]}</span><b>${esc(p.name)}</b> — ${dz(p.price_dzd)}
+  <button class="btn sm" style="margin-inline-start:8px" onclick="del('products','${p.id}')">حذف</button></div>`).join(''):'<div class="empty">لا توجد منتجات</div>'}`;
+}
+async function report(type,id){
+  if(!S.user)return toast('سجّل الدخول للإبلاغ');
+  const reason=prompt('سبب البلاغ؟');if(!reason)return;
+  const {error}=await sb.from('reports').insert({reporter_id:S.user.id,target_type:type,target_id:id,reason});
+  toast(error?'تعذّر الإرسال':'تم إرسال البلاغ');
+}
+
+/* ---------- إدارة المباريات والمتجر ---------- */
+async function adminExtra(){
+  const {data:pp=[]}=await sb.from('products').select('*').eq('status','pending').order('created_at');
+  const {data:ms=[]}=await sb.from('matches').select('id,opponent,match_date').order('match_date',{ascending:false}).limit(30);
+  const {data:st=[]}=await sb.from('standings').select('id,team_name,points').order('points',{ascending:false});
+  const row=(t,id,tbl)=>`<
