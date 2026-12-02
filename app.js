@@ -4,9 +4,9 @@ const sb=supabase.createClient(SB_URL,SB_KEY);
 const $=s=>document.querySelector(s);
 const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=d=>new Date(d).toLocaleDateString('ar-DZ',{year:'numeric',month:'long',day:'numeric'});
-const LOGO='<img src="logo.png" alt="" onerror="this.style.display=\'none\'">';
+const LOGO='<img src="logo.jpg" alt="" onerror="this.style.display=\'none\'">';
 const RX=[['clap','👏'],['heartbreak','💔'],['fist','✊'],['laugh','😂'],['logo','']];
-const rxIcon=k=>k==='logo'?'<img src="logo.png" width="20" height="20" alt="" onerror="this.replaceWith(\'🔴\')">':RX.find(r=>r[0]===k)[1];
+const rxIcon=k=>k==='logo'?'<img src="logo.jpg" width="20" height="20" alt="" onerror="this.replaceWith(\'🔴\')">':RX.find(r=>r[0]===k)[1];
 let S={user:null,p:null,tab:'home',guest:false,mode:'login'};
 const staff=()=>['admin','owner'].includes(S.p?.role);
 function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';setTimeout(()=>t.style.display='none',3500)}
