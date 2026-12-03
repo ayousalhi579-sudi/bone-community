@@ -1,5 +1,11 @@
 /* ---------- التعليقات والمحفوظات والبحث والإحصائيات ---------- */
 let BM=new Set(),NW=[],lastC=0;
+const EM={clap:'\u{1F44F}\uFE0F',heartbreak:'\u{1F494}',fist:'\u270A\uFE0F',laugh:'\u{1F602}'};
+const LG='data:image/jpeg;base64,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';
+function rxI(k){
+  if(k==='logo')return `<img src="${LG}" width="26" height="26" alt="" style="border-radius:50%;display:block">`;
+  return `<span style="font-size:1.3rem;line-height:1;font-family:'Noto Color Emoji','Apple Color Emoji','Segoe UI Emoji',sans-serif">${EM[k]}</span>`;
+}
 async function loadBM(){
   if(!S.user){BM=new Set();return}
   const {data=[]}=await sb.from('bookmarks').select('news_id').eq('user_id',S.user.id);
@@ -16,7 +22,7 @@ function newsCard(n){
   return `<div class="card">${n.image_url?`<img class="cover" src="${esc(n.image_url)}" alt="">`:''}<div class="in">
   ${n.category?`<span class="tag">${esc(n.category)}</span>`:''}<span class="meta">${fmt(n.published_at)}</span>
   <h3 style="margin:6px 0">${esc(n.title)}</h3><div style="white-space:pre-wrap">${esc(n.body)}</div>
-  <div class="rx">${RX.map(([k])=>`<button class="${n.mine===k?'on':''}" onclick="react('${n.id}','${k}','${n.mine||''}')">${rxIcon(k)}<span>${c[k]||''}</span></button>`).join('')}</div>
+  <div class="rx">${RX.map(([k])=>`<button class="${n.mine===k?'on':''}" onclick="react('${n.id}','${k}','${n.mine||''}')">${rxI(k)}<span>${c[k]||''}</span></button>`).join('')}</div>
   <div class="rx"><button onclick="toggleC('${n.id}')">💬 التعليقات</button>
   <button class="${sv?'on':''}" onclick="toggleBM('${n.id}')">🔖 ${sv?'محفوظ':'حفظ'}</button>
   <button onclick="shareN('${encodeURIComponent(n.title).replace(/'/g,'%27')}')">↗ مشاركة</button></div>
@@ -81,7 +87,9 @@ me=async function(){
   if(!S.user)return h;
   const {data:bs=[]}=await sb.from('bookmarks').select('news(*)').eq('user_id',S.user.id);
   const ns=bs.map(b=>b.news).filter(Boolean);
-  return h+`<h2>المحفوظات</h2>${ns.length?ns.map(n=>newsCard({...n,counts:{}})).join(''):'<div class="empty">لا توجد أخبار محفوظة</div>'}`;
+  return h+`<h2>اقتراحات وملاحظات</h2><div class="card in"><select id="fk"><option value="idea">💡 فكرة أو اقتراح</option><option value="problem">🛠️ مشكلة تحتاج إصلاحًا</option><option value="abuse">🚫 شيء سيء يجب تغييره</option></select>
+  <textarea id="fb" rows="3" maxlength="1000" placeholder="اكتب رأيك بصراحة، وسنقرأه"></textarea><button class="btn" onclick="sendFb()">إرسال للإدارة</button></div>
+  <h2>المحفوظات</h2>${ns.length?ns.map(n=>newsCard({...n,counts:{}})).join(''):'<div class="empty">لا توجد أخبار محفوظة</div>'}`;
 };
 
 /* ---------- إحصائيات وبلاغات الإدارة ---------- */
@@ -103,4 +111,19 @@ async function actR(id,type,tid,del){
   await sb.from('reports').delete().eq('id',id);toast('تم');go('admin');
 }
 const _ae=adminExtra;
-adminExtra=async function(){return (await statsHtml())+(await reportsHtml())+(await _ae())};
+async function feedbackHtml(){
+  const {data:fs=[]}=await sb.from('feedback').select('*,profiles(username)').order('created_at',{ascending:false}).limit(30);
+  const K={idea:'💡 فكرة',problem:'🛠️ مشكلة',abuse:'🚫 شيء سيء'};
+  return `<h2>اقتراحات المستخدمين (${fs.length})</h2>`+(fs.length?fs.map(f=>`<div class="card in"><span class="tag">${K[f.kind]}</span><b>${esc(f.profiles?.username||'مشجّع')}</b>
+  <div style="white-space:pre-wrap">${esc(f.body)}</div><button class="btn sm alt" onclick="doneFb('${f.id}')">تمت المعالجة</button></div>`).join(''):'<div class="empty">لا توجد اقتراحات</div>');
+}
+async function doneFb(id){await sb.from('feedback').delete().eq('id',id);toast('تم');go('admin')}
+async function sendFb(){
+  const body=$('#fb').value.trim();
+  if(body.length<5)return toast('اكتب رسالة أوضح');
+  const {error}=await sb.from('feedback').insert({user_id:S.user.id,kind:$('#fk').value,body});
+  if(error)return toast('تعذّر الإرسال');
+  $('#fb').value='';toast('شكرًا لك، وصلت رسالتك للإدارة');
+}
+adminExtra=async function(){return (await statsHtml())+(await reportsHtml())+(await feedbackHtml())+(await _ae())};
+                                
