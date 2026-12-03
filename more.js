@@ -16,7 +16,7 @@ const _go=go;
 go=async function(t){
   const k=S.user?.id||'g';
   if(window.__bmU!==k){window.__bmU=k;await loadBM()}
-  return _go(t);
+  const r=await _go(t);startCd();return r;
 };
 function newsCard(n){
   const c=n.counts||{},sv=BM.has(n.id);
@@ -127,4 +127,55 @@ async function sendFb(){
   $('#fb').value='';toast('شكرًا لك، وصلت رسالتك للإدارة');
 }
 adminExtra=async function(){return (await statsHtml())+(await reportsHtml())+(await feedbackHtml())+(await _ae())};
+
+/* ---------- دخول تلقائي بعد التسجيل ---------- */
+async function signUp(){
+  const pw=$('#pw').value;
+  if(pw.length<8)return toast('كلمة المرور 8 أحرف على الأقل');
+  if(pw!==$('#pw2').value)return toast('كلمتا المرور غير متطابقتين');
+  const {data,error}=await sb.auth.signUp({email:$('#em').value.trim(),password:pw,options:{data:{full_name:$('#fn').value.trim(),username:$('#un').value.trim()}}});
+  if(error)return toast(/Database error/i.test(error.message)?'اسم المستخدم مستعمل، جرّب اسمًا آخر':'تعذّر إنشاء الحساب: '+error.message);
+  if(data.session)return boot();
+  toast('تم إنشاء الحساب. سجّل الدخول الآن.');S.mode='login';authView();
+}
+
+/* ---------- عدّاد حيّ ومسابقة التوقعات ---------- */
+let _t;
+function startCd(){
+  clearInterval(_t);const e=$('#lcd');if(!e)return;
+  const f=()=>{
+    const s=Math.floor((new Date(e.dataset.t)-Date.now())/1000);
+    if(s<=0){e.textContent='حان موعد المباراة ⚽';clearInterval(_t);return}
+    const p=n=>String(n).padStart(2,'0');
+    e.textContent=`${Math.floor(s/86400)} يوم : ${p(Math.floor(s%86400/3600))} س : ${p(Math.floor(s%3600/60))} د : ${p(s%60)} ث`;
+  };
+  f();_t=setInterval(f,1000);
+}
+async function predHtml(){
+  const {data:nm}=await sb.from('matches').select('*').eq('status','upcoming').gte('match_date',new Date().toISOString()).order('match_date').limit(1);
+  const m=nm&&nm[0];
+  let mine=null;
+  if(m&&S.user){const r=await sb.from('predictions').select('*').eq('match_id',m.id).eq('user_id',S.user.id).maybeSingle();mine=r.data}
+  const {data:lb=[]}=await sb.from('leaderboard').select('*').order('week_points',{ascending:false}).order('total_points',{ascending:false}).limit(10);
+  const box=m?`<div class="card in" style="text-align:center"><div class="meta">تبدأ المباراة بعد</div><div id="lcd" data-t="${m.match_date}" style="font-size:1.35rem;font-weight:700;color:var(--red);margin:6px 0"></div>
+  <h3 style="margin:10px 0 4px">توقّع النتيجة</h3>${S.user?`<div style="display:flex;gap:10px;align-items:center;justify-content:center">
+  <div>اتحاد عنابة<input id="pa" type="number" min="0" max="20" value="${mine?mine.our_score:''}" style="text-align:center"></div><b>-</b>
+  <div>${esc(m.opponent)}<input id="pb" type="number" min="0" max="20" value="${mine?mine.opp_score:''}" style="text-align:center"></div></div>
+  <button class="btn" onclick="savePred('${m.id}')">${mine?'تعديل توقعي':'سجّل توقعي'}</button>`:'<div class="meta">سجّل الدخول لتشارك في المسابقة</div>'}
+  <div class="meta" style="margin-top:6px">3 نقاط للنتيجة الدقيقة • نقطة لتوقع الفائز أو التعادل</div></div>`:'<div class="empty">لا توجد مباراة قادمة للتوقع</div>';
+  const tb=lb.length?`<div class="card" style="overflow-x:auto"><table><tr><th>#</th><th>المشجّع</th><th>هذا الأسبوع</th><th>المجموع</th></tr>${lb.map((x,i)=>`<tr><td>${i+1}</td><td>${esc(x.username)}</td><td><b>${x.week_points||0}</b></td><td>${x.total_points}</td></tr>`).join('')}</table></div>`:'<div class="empty">لا توجد نتائج بعد، ستظهر اللوحة بعد أول مباراة</div>';
+  return `<h2>مسابقة التوقعات</h2>${box}<h2>لوحة الشرف</h2>${tb}`;
+}
+async function savePred(mid){
+  const a=parseInt($('#pa').value),b=parseInt($('#pb').value);
+  if(isNaN(a)||isNaN(b)||a<0||b<0||a>20||b>20)return toast('اكتب نتيجة صحيحة');
+  const {error}=await sb.from('predictions').upsert({match_id:mid,user_id:S.user.id,our_score:a,opp_score:b},{onConflict:'match_id,user_id'});
+  if(error)return toast('انتهى وقت التوقع أو تعذّر الحفظ');
+  toast('تم تسجيل توقعك');go('home');
+}
+const _home=home;
+home=async function(){
+  const h=(await _home()).replace(/<div class="meta" style="text-align:center">[^<]*<\/div>/,'');
+  return h+await predHtml();
+};
   
