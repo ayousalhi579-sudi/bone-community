@@ -77,3 +77,37 @@ const _me2=me;
 me=async function(){const h=await _me2();return S.user?h+pushBtn()+socialHtml():h};
 const _ae2=adminExtra;
 adminExtra=async function(){return (await cfgHtml())+(await _ae2())};
+
+/* ---------- المشاركون وتسجيل النتائج ---------- */
+async function boardHtml(){
+  const {data:ms=[]}=await sb.from('matches').select('id,opponent,status,match_date,our_score,opp_score').order('match_date',{ascending:false}).limit(3);
+  if(!ms.length)return '';
+  const {data:ps=[]}=await sb.from('prediction_board').select('*').in('match_id',ms.map(m=>m.id));
+  const pts=(p,m)=>p.our_score==null?null:(p.our_score===m.our_score&&p.opp_score===m.opp_score?3:Math.sign(p.our_score-p.opp_score)===Math.sign(m.our_score-m.opp_score)?1:0);
+  const sec=ms.map(m=>{
+    const l=ps.filter(p=>p.match_id===m.id),done=m.status==='finished';
+    const rows=l.map(p=>`<tr><td>${esc(p.username)}</td><td>${p.our_score==null?'🔒 مسجَّل':p.our_score+' - '+p.opp_score}</td>${done?`<td><b>${pts(p,m)}</b></td>`:''}</tr>`).join('');
+    return `<div class="card in"><b>اتحاد عنابة ${done?m.our_score+' - '+m.opp_score:'ضد'} ${esc(m.opponent)}</b><div class="meta">${l.length} مشارك${done?'':' • تظهر التوقعات عند بداية المباراة'}</div>
+    ${l.length?`<div style="overflow-x:auto"><table><tr><th>المشجّع</th><th>التوقع</th>${done?'<th>النقاط</th>':''}</tr>${rows}</table></div>`:''}</div>`;
+  }).join('');
+  return `<h2>المشاركون في التوقعات</h2>${sec}`;
+}
+const _pred=predHtml;
+predHtml=async function(){return (await _pred())+(await boardHtml())};
+async function resultsHtml(){
+  const {data:ms=[]}=await sb.from('matches').select('id,opponent,match_date').eq('status','upcoming').order('match_date');
+  return '<h2>تسجيل نتيجة مباراة</h2>'+(ms.length?ms.map(m=>`<div class="card in"><b>${esc(m.opponent)}</b> <span class="meta">${fmt(m.match_date)}</span>
+  <div style="display:flex;gap:8px"><input id="ra-${m.id}" type="number" min="0" placeholder="اتحاد عنابة"><input id="rb-${m.id}" type="number" min="0" placeholder="${esc(m.opponent)}"></div>
+  <button class="btn sm" onclick="setRes('${m.id}')">حفظ النتيجة وإنهاء المباراة</button></div>`).join(''):'<div class="empty">لا توجد مباراة قادمة لتسجيل نتيجتها</div>');
+}
+async function setRes(id){
+  const a=parseInt($('#ra-'+id).value),b=parseInt($('#rb-'+id).value);
+  if(isNaN(a)||isNaN(b)||a<0||b<0)return toast('اكتب النتيجة');
+  if(!confirm('تأكيد النتيجة '+a+' - '+b+'؟'))return;
+  const {error}=await sb.from('matches').update({status:'finished',our_score:a,opp_score:b}).eq('id',id);
+  if(error)return toast('تعذّر الحفظ');
+  toast('تم حفظ النتيجة وحُسبت النقاط');go('admin');
+}
+const _ae3=adminExtra;
+adminExtra=async function(){return (await resultsHtml())+(await _ae3())};
+    
