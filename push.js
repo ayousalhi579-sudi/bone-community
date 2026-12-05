@@ -110,4 +110,38 @@ async function setRes(id){
 }
 const _ae3=adminExtra;
 adminExtra=async function(){return (await resultsHtml())+(await _ae3())};
-    
+
+/* ---------- الدعوات ومشاركة التوقع ---------- */
+try{const r=new URLSearchParams(location.search).get('ref');if(r)localStorage.setItem('ref',r.slice(0,30))}catch(e){}
+const getRef=()=>{try{return localStorage.getItem('ref')||''}catch(e){return ''}};
+const inviteUrl=()=>location.origin+(S.p?.username?'?ref='+encodeURIComponent(S.p.username):'');
+function shareText(t){
+  const u=inviteUrl();
+  if(navigator.share)navigator.share({text:t,url:u}).catch(()=>{});
+  else open('https://wa.me/?text='+encodeURIComponent(t+'\n'+u),'_blank');
+}
+function invite(){shareText('🔴⚪ انضم إلى مجتمع جماهير اتحاد عنابة: أخبار ونتائج ومسابقة توقعات، والتطبيق مجاني!')}
+function sharePred(){
+  const a=$('#pa'),b=$('#pb');
+  if(!a||!a.value||!b.value)return toast('سجّل توقعك أولًا ثم شاركه');
+  shareText(`🔮 توقّعي لمباراة الاتحاد: اتحاد عنابة ${a.value} - ${b.value} ${b.parentNode.firstChild.textContent.trim()} 🔴⚪\nهل توافقني؟ تحدَّني وسجّل توقعك في التطبيق 👇`);
+}
+async function invitersHtml(){
+  const {data=[]}=await sb.from('invite_board').select('*').order('invited',{ascending:false}).limit(5);
+  return '<h2>أفضل المدعوين 🏅</h2>'+(data.length?`<div class="card"><table><tr><th>#</th><th>المشجّع</th><th>دعا</th></tr>${data.map((x,i)=>`<tr><td>${i+1}</td><td>${esc(x.username)}</td><td><b>${x.invited}</b></td></tr>`).join('')}</table></div>`:'<div class="empty">كن أول من يدعو أصدقاءه</div>')+'<button class="btn" onclick="invite()">📣 ادعُ أصدقاءك</button>';
+}
+const _pred2=predHtml;
+predHtml=async function(){
+  const h=(await _pred2()).replace('<h2>لوحة الشرف</h2>','<button class="btn alt" style="margin:0 0 12px" onclick="sharePred()">📣 شارك توقعي وتحدَّ أصدقاءك</button><h2>لوحة الشرف</h2>');
+  return h+await invitersHtml();
+};
+async function signUp(){
+  const pw=$('#pw').value;
+  if(pw.length<8)return toast('كلمة المرور 8 أحرف على الأقل');
+  if(pw!==$('#pw2').value)return toast('كلمتا المرور غير متطابقتين');
+  const {data,error}=await sb.auth.signUp({email:$('#em').value.trim(),password:pw,options:{data:{full_name:$('#fn').value.trim(),username:$('#un').value.trim(),ref:getRef()}}});
+  if(error)return toast(/Database error/i.test(error.message)?'اسم المستخدم مستعمل، جرّب اسمًا آخر':'تعذّر إنشاء الحساب: '+error.message);
+  if(data.session)return boot();
+  toast('تم إنشاء الحساب. سجّل الدخول الآن.');S.mode='login';authView();
+}
+  
